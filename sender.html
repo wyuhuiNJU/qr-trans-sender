@@ -5,9 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#eef1ea">
-<meta name="description" content="光渡 QR-Trans 发送端：把文件变成屏幕上的动态二维码，由手机扫码中继到你家电脑。完全离线运行。">
+<title>光渡 QR-Trans</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23111a16'/%3E%3Cg fill='%23eef1ea'%3E%3Crect x='6' y='12' width='3' height='10'/%3E%3Crect x='11' y='7' width='3' height='18'/%3E%3Crect x='16' y='10' width='3' height='12' fill='%23e8451f'/%3E%3Crect x='21' y='5' width='3' height='22'/%3E%3Crect x='26' y='14' width='3' height='8'/%3E%3C/g%3E%3C/svg%3E">
-<title>光渡 QR-Trans · 发送端</title>
 <style>
 :root {
   --paper: #eef1ea;
@@ -17,11 +16,9 @@
   --ink-2: #3f4d46;
   --mute: #6f7c74;
   --line: #c6cec4;
-  --line-soft: #dde3da;
   --signal: #e8451f;
   --signal-deep: #c53312;
   --mint: #b7efd2;
-  --teal: #125c4c;
   --display: "Bahnschrift", "DIN Alternate", "Avenir Next Condensed", "Arial Narrow", "Microsoft YaHei", "PingFang SC", sans-serif;
   --body: "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   --mono: "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", "Courier New", monospace;
@@ -49,10 +46,9 @@ button { color: inherit; }
 .app[data-mode="running"] { height: 100dvh; overflow: hidden; }
 .app[data-mode="running"] .masthead { display: none; }
 .app[data-mode="running"] main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-
 main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 
-/* ---------- masthead ---------- */
+/* ---------- top bar ---------- */
 .masthead {
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
   padding: 20px clamp(20px, 4vw, 56px);
@@ -74,51 +70,28 @@ main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .role-chip {
   display: inline-flex; align-items: center; gap: 8px;
   padding: 7px 11px; border: 1px solid var(--ink); border-radius: 999px;
-  font-family: var(--mono); font-size: 11px; letter-spacing: .06em; white-space: nowrap;
+  font-family: var(--mono); font-size: 11px; letter-spacing: .08em; white-space: nowrap;
   background: var(--white);
 }
 .role-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--signal); }
 
 /* ---------- setup ---------- */
-.setup {
-  width: 100%; max-width: 1440px; margin: 0 auto;
-  display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(350px, .88fr);
-  gap: clamp(28px, 5vw, 84px); align-items: start;
-  padding: clamp(32px, 6vh, 76px) clamp(20px, 4vw, 56px) 64px;
-}
-.hero-copy { padding-top: 4px; }
-.eyebrow {
-  display: flex; align-items: center; gap: 10px; margin: 0 0 22px;
-  font-family: var(--mono); font-size: 12px; letter-spacing: .18em; color: var(--signal);
-}
-.eyebrow span { display: inline-block; width: 26px; height: 2px; background: var(--signal); }
-h1 {
-  margin: 0; font-family: var(--display); font-weight: 800;
-  font-size: clamp(2.6rem, 5.7vw, 5.5rem); line-height: 1.03; letter-spacing: -.02em;
-}
-h1 em { font-style: normal; color: var(--signal); }
-.lede { max-width: 34em; margin: 26px 0 0; color: var(--ink-2); font-size: 1rem; line-height: 1.8; }
-.steps { list-style: none; margin: 32px 0 0; padding: 0; max-width: 470px; border-top: 1px solid var(--line); }
-.steps li { display: grid; grid-template-columns: 42px 1fr; gap: 8px; padding: 13px 0; border-bottom: 1px solid var(--line); }
-.step-num { font-family: var(--mono); font-size: 11px; letter-spacing: .06em; color: var(--signal); padding-top: 2px; }
-.steps strong { display: block; font-size: .94rem; font-weight: 700; }
-.steps div span { display: block; margin-top: 3px; color: var(--mute); font-size: .84rem; line-height: 1.55; }
-
+.setup { flex: 1; width: 100%; display: flex; padding: clamp(24px, 5vh, 56px) 18px 44px; }
 .setup-panel {
+  margin: auto; width: min(560px, 100%);
   background: var(--white); border: 1.5px solid var(--ink); border-radius: 18px;
   box-shadow: 10px 10px 0 var(--ink); padding: 22px;
 }
 .dropzone {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
-  min-height: 186px; padding: 24px; text-align: center; cursor: pointer;
+  min-height: 170px; padding: 24px; text-align: center; cursor: pointer;
   border: 1.5px dashed var(--ink); border-radius: 12px;
   background: linear-gradient(180deg, #fbfcf9, #f5f7f2);
   transition: background .15s ease, border-color .15s ease;
 }
 .dropzone:hover, .dropzone.dragover { background: var(--mint); }
-.drop-icon { color: var(--ink); margin-bottom: 4px; }
+.drop-icon { color: var(--ink); margin-bottom: 2px; }
 .dropzone strong { font-size: 1.06rem; font-weight: 800; }
-.dropzone > span { font-size: .82rem; color: var(--ink-2); }
 
 .file-card {
   display: flex; align-items: center; gap: 12px; padding: 14px;
@@ -136,17 +109,19 @@ h1 em { font-style: normal; color: var(--signal); }
   flex: none; border: 0; background: transparent; color: var(--signal-deep);
   font-size: .8rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 6px;
 }
+
 .options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 18px; }
-.options label { display: flex; flex-direction: column; gap: 6px; font-family: var(--mono); font-size: 10px; letter-spacing: .07em; color: var(--ink-2); text-transform: uppercase; }
+.options label { display: flex; flex-direction: column; gap: 6px; font-family: var(--mono); font-size: 10px; letter-spacing: .07em; color: var(--ink-2); }
 .options select {
   width: 100%; padding: 9px 8px; border: 1px solid var(--line); border-radius: 8px;
   background: var(--paper); color: var(--ink); font-family: var(--body); font-size: .82rem;
 }
-.hint { min-height: 2.7em; margin: 16px 0 14px; color: var(--ink-2); font-size: .8rem; line-height: 1.65; }
+.hint { margin: 12px 0 0; color: var(--ink-2); font-size: .8rem; line-height: 1.6; white-space: pre-wrap; }
+.hint:empty { display: none; }
 .hint.is-error { color: var(--signal-deep); font-weight: 600; }
 .primary {
   width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 14px;
-  padding: 15px 15px 15px 19px; border: 0; border-radius: 12px;
+  margin-top: 16px; padding: 15px 15px 15px 19px; border: 0; border-radius: 12px;
   background: var(--ink); color: #fff; font-size: 1.02rem; font-weight: 700; letter-spacing: .02em;
   cursor: pointer; transition: background .15s ease, transform .15s ease;
 }
@@ -159,7 +134,14 @@ h1 em { font-style: normal; color: var(--signal); }
 .primary:hover:not(:disabled) .arrow { transform: translateX(3px); }
 .primary:active:not(:disabled) { transform: translateY(1px); }
 .primary:disabled { opacity: .35; cursor: not-allowed; }
-.micro { margin: 14px 0 0; color: var(--mute); font-size: 11px; line-height: 1.7; }
+
+.ghost {
+  padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--white); color: var(--ink); font-family: var(--mono); font-size: 11px;
+  letter-spacing: .04em; cursor: pointer; transition: border-color .15s ease, background .15s ease;
+}
+.ghost:hover { border-color: var(--ink); background: var(--mint); }
+.ghost.danger:hover { border-color: var(--signal-deep); background: #ffe4d9; color: var(--signal-deep); }
 
 /* ---------- error ---------- */
 .error-box {
@@ -168,6 +150,7 @@ h1 em { font-style: normal; color: var(--signal); }
 }
 .error-box strong { display: block; font-family: var(--display); font-size: 1.3rem; font-weight: 800; color: var(--signal-deep); }
 .error-box p { color: var(--ink-2); line-height: 1.7; white-space: pre-wrap; }
+.error-box .ghost { margin-top: 6px; }
 
 /* ---------- running stage ---------- */
 .stage {
@@ -184,13 +167,6 @@ h1 em { font-style: normal; color: var(--signal); }
 .stage-file strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--display); font-size: clamp(1.05rem, 2.2vw, 1.4rem); font-weight: 800; }
 .stage-file > span:last-child { font-family: var(--mono); font-size: 11px; color: var(--mute); }
 .stage-actions { display: flex; gap: 8px; flex: none; }
-.ghost {
-  padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px;
-  background: var(--white); color: var(--ink); font-family: var(--mono); font-size: 11px;
-  letter-spacing: .04em; cursor: pointer; transition: border-color .15s ease, background .15s ease;
-}
-.ghost:hover { border-color: var(--ink); background: var(--mint); }
-.ghost.danger:hover { border-color: var(--signal-deep); background: #ffe4d9; color: var(--signal-deep); }
 
 .qr-field {
   flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden;
@@ -211,33 +187,19 @@ h1 em { font-style: normal; color: var(--signal); }
   display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px;
   font-family: var(--mono); font-size: 11px; letter-spacing: .03em; color: var(--ink-2);
 }
-.telemetry-note { margin-left: auto; color: var(--mute); }
 
 /* ---------- responsive ---------- */
-@media (max-width: 980px) {
-  .setup { grid-template-columns: minmax(0, 1fr); gap: 34px; padding-bottom: 56px; }
-  .hero-copy { max-width: 720px; }
-  .setup-panel { box-shadow: 6px 6px 0 var(--ink); max-width: 620px; }
-}
 @media (max-width: 560px) {
   .masthead { padding: 16px 16px; }
   .brand-en { display: none; }
   .role-chip { font-size: 10px; padding: 6px 9px; }
-  .setup { padding: 26px 16px 46px; gap: 26px; }
-  .lede { font-size: .94rem; }
-  .steps { margin-top: 24px; }
-  .setup-panel { padding: 16px; border-radius: 14px; }
+  .setup { padding: 22px 14px 36px; }
+  .setup-panel { padding: 16px; border-radius: 14px; box-shadow: 6px 6px 0 var(--ink); }
+  .dropzone { min-height: 140px; }
   .options { gap: 7px; }
   .options select { font-size: .78rem; padding: 8px 5px; }
   .stage-head { gap: 8px; }
   .stage-actions { width: 100%; justify-content: flex-end; }
-  .telemetry-note { margin-left: 0; width: 100%; }
-}
-@media (max-height: 760px) and (min-width: 981px) {
-  .setup { padding-top: 30px; padding-bottom: 44px; }
-  .lede { margin-top: 18px; }
-  .steps { margin-top: 22px; }
-  .steps li { padding: 10px 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
@@ -252,30 +214,18 @@ h1 em { font-style: normal; color: var(--signal); }
       <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
       <span class="brand-text"><strong>光渡</strong><span class="brand-en">QR-TRANS</span></span>
     </div>
-    <div class="role-chip"><span class="role-dot" aria-hidden="true"></span>发送端 · SENDER</div>
+    <div class="role-chip"><span class="role-dot" aria-hidden="true"></span>SENDER</div>
   </header>
 
   <main>
-    <section class="setup" id="setup" aria-labelledby="heroTitle">
-      <div class="hero-copy">
-        <p class="eyebrow"><span></span>把文件交给光</p>
-        <h1 id="heroTitle">屏幕<em>发光</em>，<br>手机把它送回家。</h1>
-        <p class="lede">选一个文件。这一页会在屏幕上循环显示二维码，手机扫码后只做中继：数据直接进入你家电脑的接收箱，不会留在手机里，也不经过任何第三方服务器。</p>
-        <ol class="steps" aria-label="传输步骤">
-          <li><span class="step-num">01</span><div><strong>在发送端选文件</strong><span>文件只在这台电脑上被读成二维码。</span></div></li>
-          <li><span class="step-num">02</span><div><strong>手机打开接收端扫码</strong><span>打开你家 8080 的扫码页，对准屏幕上的二维码。</span></div></li>
-          <li><span class="step-num">03</span><div><strong>文件在你家落盘</strong><span>接收端集齐并校验 SHA-256 后保存，手机不保存文件。</span></div></li>
-        </ol>
-      </div>
-
+    <section class="setup" id="setup" aria-label="文件发送">
       <div class="setup-panel">
-        <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="选择要发送的文件">
+        <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="选择文件">
           <svg class="drop-icon" viewBox="0 0 48 48" width="44" height="44" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M8 32V10a2 2 0 0 1 2-2h18l12 12v22a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2Z"/>
             <path d="M28 8v12h12"/><path d="M24 36V22"/><path d="m17 28 7-7 7 7"/>
           </svg>
-          <strong>把文件放到这里</strong>
-          <span>或点击选择 · 任意类型</span>
+          <strong>选择文件</strong>
           <input type="file" id="fileInput" hidden>
         </div>
 
@@ -288,36 +238,35 @@ h1 em { font-style: normal; color: var(--signal); }
         <div class="options" aria-label="发送参数">
           <label for="chunkSize"><span>每帧字节</span>
             <select id="chunkSize">
-              <option value="300">300 · 最稳</option>
+              <option value="300">300</option>
               <option value="400">400</option>
-              <option value="500" selected>500 · 推荐</option>
+              <option value="500" selected>500</option>
               <option value="600">600</option>
               <option value="800">800</option>
-              <option value="1000">1000 · 最快</option>
+              <option value="1000">1000</option>
             </select>
           </label>
           <label for="ecc"><span>纠错等级</span>
             <select id="ecc">
-              <option value="L" selected>L · 高容量</option>
-              <option value="M">M · 均衡</option>
-              <option value="Q">Q · 更耐脏</option>
+              <option value="L" selected>L</option>
+              <option value="M">M</option>
+              <option value="Q">Q</option>
             </select>
           </label>
           <label for="fps"><span>帧率</span>
             <select id="fps">
               <option value="3">3 fps</option>
-              <option value="5" selected>5 fps · 推荐</option>
+              <option value="5" selected>5 fps</option>
               <option value="7">7 fps</option>
               <option value="10">10 fps</option>
             </select>
           </label>
         </div>
 
-        <p class="hint" id="hint" role="status" aria-live="polite">先选择一个文件。文件全程不会离开这台电脑的网络之外，除非你自己拍下屏幕。</p>
+        <p class="hint" id="hint" role="status" aria-live="polite"></p>
         <button id="startBtn" class="primary" type="button" disabled>
-          <span>开始发光</span><span class="arrow" aria-hidden="true">→</span>
+          <span>开始</span><span class="arrow" aria-hidden="true">→</span>
         </button>
-        <p class="micro">注意：二维码只包含编码后的文件内容，屏幕前的任何摄像头都可能拍到它；敏感文件请先自行加密。最大文件大小随“每帧字节”变化，当前上限见上方提示。</p>
       </div>
     </section>
 
@@ -330,7 +279,7 @@ h1 em { font-style: normal; color: var(--signal); }
     <section class="stage" id="stage" hidden aria-label="二维码发送中">
       <div class="stage-head">
         <div class="stage-file">
-          <span class="stage-label" id="stageState">正在发光 · 保持此页打开</span>
+          <span class="stage-label" id="stageState">发送中</span>
           <strong id="stageName"></strong>
           <span id="stageMeta"></span>
         </div>
@@ -342,7 +291,7 @@ h1 em { font-style: normal; color: var(--signal); }
       </div>
 
       <div class="qr-field" id="qrField">
-        <canvas id="qrCanvas" role="img" aria-label="正在显示动态二维码"></canvas>
+        <canvas id="qrCanvas" role="img" aria-label="动态二维码"></canvas>
       </div>
 
       <div class="stage-foot">
@@ -350,7 +299,6 @@ h1 em { font-style: normal; color: var(--signal); }
         <div class="telemetry">
           <span id="frameLabel">准备中</span>
           <span id="roundLabel">第 1 轮</span>
-          <span class="telemetry-note">手机扫码 → 直接上传到你家接收端</span>
         </div>
       </div>
     </section>
@@ -3112,8 +3060,7 @@ var qrcode = function() {
       els.fileCard.hidden = true;
       els.dropzone.hidden = false;
       els.startBtn.disabled = true;
-      setHint('先选择一个文件。当前每帧 ' + chunkSize() + ' 字节，最多支持 ' +
-        formatBytes(maxBytesForChunk()) + '。文件不会上传到任何服务器，只会在屏幕上变成二维码。', false);
+      setHint('', false);
       return;
     }
     var chunk = chunkSize();
@@ -3124,11 +3071,11 @@ var qrcode = function() {
     els.dropzone.hidden = true;
     els.startBtn.disabled = state.preparing;
     if (state.file.size > maxBytesForChunk()) {
-      setHint('当前每帧 ' + chunk + ' 字节最多支持 ' + formatBytes(maxBytesForChunk()) +
-        '，文件有 ' + formatBytes(state.file.size) + '。请调大“每帧字节”或换一个文件。', true);
+      setHint('文件超出上限：最大 ' + formatBytes(maxBytesForChunk()) + '，当前 ' +
+        formatBytes(state.file.size) + '。请调大“每帧字节”。', true);
       els.startBtn.disabled = true;
     } else {
-      setHint('已就绪。点击“开始发光”后，把手机摄像头对准屏幕上的二维码。', false);
+      setHint('', false);
       els.startBtn.disabled = state.preparing;
     }
   }
@@ -3225,7 +3172,7 @@ var qrcode = function() {
     }
     state.preparing = true;
     els.startBtn.disabled = true;
-    setHint('正在计算 SHA-256 并准备二维码…', false);
+    setHint('正在准备…', false);
     try {
       state.transfer = await Q.createTransfer(state.bytes, state.file.name, { chunkSize: chunk });
     } catch (err) {
@@ -3253,7 +3200,7 @@ var qrcode = function() {
     els.frameLabel.textContent = '准备中';
     els.roundLabel.textContent = '第 1 轮';
     els.pauseBtn.textContent = '暂停';
-    els.stageState.textContent = '正在发光 · 保持此页打开';
+    els.stageState.textContent = '发送中';
     els.app.dataset.mode = 'running';
     els.setup.hidden = true;
     els.stage.hidden = false;
@@ -3288,7 +3235,7 @@ var qrcode = function() {
       state.currentIsManifest = true;
       state.currentSeq = 0;
       state.framesSinceManifest = 0;
-      els.frameLabel.textContent = '信息帧 · 手机据此识别文件名与大小';
+      els.frameLabel.textContent = '信息帧';
     } else {
       state.currentIsManifest = false;
       state.currentSeq = state.dataCursor;
@@ -3319,7 +3266,7 @@ var qrcode = function() {
     if (!state.running) return;
     state.paused = !state.paused;
     els.pauseBtn.textContent = state.paused ? '继续' : '暂停';
-    els.stageState.textContent = state.paused ? '已暂停 · 二维码保持当前帧' : '正在发光 · 保持此页打开';
+    els.stageState.textContent = state.paused ? '已暂停' : '发送中';
     if (state.paused) {
       releaseWakeLock();
     } else {
