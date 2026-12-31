@@ -14,6 +14,9 @@
 - 或浏览器打开  
   `https://raw.githubusercontent.com/wyuhuiNJU/qr-trans-sender/main/sender.html`  
   然后 `Ctrl+S` 保存为 `sender.html`；
+- 如果 raw 域名访问不了，可改用：
+  - `https://github.com/wyuhuiNJU/qr-trans-sender/raw/refs/heads/main/sender.html`
+  - CDN 镜像 `https://cdn.jsdelivr.net/gh/wyuhuiNJU/qr-trans-sender@main/sender.html`
 - 或命令行：
 
   ```powershell
