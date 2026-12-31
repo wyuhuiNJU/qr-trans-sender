@@ -179,14 +179,23 @@ main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
   background: #fff;
 }
 .stage-foot { display: flex; flex-direction: column; gap: 7px; padding-top: 9px; }
-.ticker { display: flex; align-items: flex-end; gap: clamp(2px, .5vw, 5px); height: 15px; overflow: hidden; }
-.ticker span { flex: 1; min-width: 2px; height: 28%; background: var(--line); border-radius: 1px; transition: height .12s ease, background .12s ease; }
-.ticker span.past { height: 52%; background: var(--ink); opacity: .28; }
-.ticker span.on { height: 100%; background: var(--signal); opacity: 1; }
+.frame-picker { display: flex; align-items: center; gap: 8px; }
+.frame-picker label { flex: none; font-family: var(--mono); font-size: 11px; color: var(--ink-2); }
+.frame-picker input {
+  flex: 1; min-width: 0; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--white); color: var(--ink); font-family: var(--mono); font-size: 11px;
+}
+.frame-picker .ghost { flex: none; padding: 7px 11px; }
+.stage-hint { margin: 0; font-size: 11px; }
+.stage-hint:empty { display: none; }
+.progress-track { height: 8px; border-radius: 99px; background: var(--paper-deep); overflow: hidden; }
+.progress-fill { height: 100%; width: 0%; border-radius: inherit; background: var(--signal); transition: width .12s linear; }
 .telemetry {
   display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px;
   font-family: var(--mono); font-size: 11px; letter-spacing: .03em; color: var(--ink-2);
 }
+.selection-label { color: var(--signal-deep); }
+.selection-label:empty { display: none; }
 
 /* ---------- responsive ---------- */
 @media (max-width: 560px) {
@@ -200,6 +209,8 @@ main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
   .options select { font-size: .78rem; padding: 8px 5px; }
   .stage-head { gap: 8px; }
   .stage-actions { width: 100%; justify-content: flex-end; }
+  .frame-picker { flex-wrap: wrap; }
+  .frame-picker input { flex-basis: 120px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
@@ -295,10 +306,18 @@ main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
       </div>
 
       <div class="stage-foot">
-        <div class="ticker" id="ticker" aria-hidden="true"></div>
+        <div class="frame-picker">
+          <label for="frameSelectInput">补帧</label>
+          <input id="frameSelectInput" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="3,7,12-20" aria-label="补帧帧号，从 1 开始，用逗号或范围">
+          <button id="applyFramesBtn" class="ghost" type="button">只播选中</button>
+          <button id="clearFramesBtn" class="ghost" type="button" hidden>恢复全部</button>
+        </div>
+        <p class="hint stage-hint" id="stageHint" role="status" aria-live="polite"></p>
+        <div class="progress-track" id="progressTrack" role="progressbar" aria-label="播放进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="progress-fill" id="progressFill"></div></div>
         <div class="telemetry">
           <span id="frameLabel">准备中</span>
           <span id="roundLabel">第 1 轮</span>
+          <span id="selectionLabel" class="selection-label"></span>
         </div>
       </div>
     </section>
@@ -2996,7 +3015,6 @@ var qrcode = function() {
   var qrcode = window.qrcode;
   var $ = function (id) { return document.getElementById(id); };
   var MANIFEST_EVERY = 8;
-  var TICKS = 32;
 
   var els = {
     app: $('app'), setup: $('setup'), stage: $('stage'),
@@ -3007,23 +3025,18 @@ var qrcode = function() {
     errorText: $('errorText'), errorBackBtn: $('errorBackBtn'),
     stageName: $('stageName'), stageMeta: $('stageMeta'), stageState: $('stageState'),
     pauseBtn: $('pauseBtn'), fullBtn: $('fullBtn'), stopBtn: $('stopBtn'),
-    qrField: $('qrField'), qrCanvas: $('qrCanvas'), ticker: $('ticker'),
-    frameLabel: $('frameLabel'), roundLabel: $('roundLabel')
+    qrField: $('qrField'), qrCanvas: $('qrCanvas'),
+    frameLabel: $('frameLabel'), roundLabel: $('roundLabel'), selectionLabel: $('selectionLabel'),
+    frameSelectInput: $('frameSelectInput'), applyFramesBtn: $('applyFramesBtn'), clearFramesBtn: $('clearFramesBtn'),
+    stageHint: $('stageHint'), progressTrack: $('progressTrack'), progressFill: $('progressFill')
   };
 
   var state = {
     file: null, bytes: null, transfer: null, running: false, paused: false,
     preparing: false, rafId: 0, currentText: '', currentIsManifest: false,
     currentSeq: 0, dataCursor: 0, framesSinceManifest: 0, round: 1,
-    frameCount: 0, tickerIndex: 0, nextDue: 0, wakeLock: null
+    playPos: 0, selectedFrames: null, nextDue: 0, wakeLock: null
   };
-
-  var tickSpans = [];
-  for (var ti = 0; ti < TICKS; ti++) {
-    var tick = document.createElement('span');
-    els.ticker.appendChild(tick);
-    tickSpans.push(tick);
-  }
 
   /* ---------- helpers ---------- */
   function formatBytes(n) {
@@ -3035,6 +3048,11 @@ var qrcode = function() {
   function setHint(text, isError) {
     els.hint.textContent = text;
     els.hint.classList.toggle('is-error', !!isError);
+  }
+
+  function setStageHint(text, isError) {
+    els.stageHint.textContent = text || '';
+    els.stageHint.classList.toggle('is-error', !!isError);
   }
 
   function showError(title, message) {
@@ -3149,16 +3167,102 @@ var qrcode = function() {
         }
       }
     }
-    canvas.setAttribute('aria-label', '动态二维码：' + (state.currentIsManifest ? '文件信息帧' : '数据帧 ' + state.currentSeq) + '，共 ' + state.transfer.total + ' 帧数据');
+    canvas.setAttribute('aria-label', '动态二维码：' + (state.currentIsManifest ? '文件信息帧' : '数据帧 ' + (state.currentSeq + 1)) + '，共 ' + state.transfer.total + ' 帧数据');
     return qr.getModuleCount();
   }
 
-  function updateTicker() {
-    var active = state.tickerIndex % TICKS;
-    for (var i = 0; i < TICKS; i++) {
-      tickSpans[i].classList.toggle('on', i === active);
-      tickSpans[i].classList.toggle('past', i < active);
+  /* ---------- frame selection + playback progress ---------- */
+  function parseFrameSelection(input, total) {
+    var raw = String(input || '').trim();
+    if (!raw) return { error: '请输入帧号' };
+    var normalized = raw.replace(/[，、；;]/g, ',').replace(/[～]/g, '~');
+    var tokens = normalized.split(/[\s,]+/).filter(Boolean);
+    var picked = new Set();
+    for (var i = 0; i < tokens.length; i++) {
+      var token = tokens[i];
+      var m = token.match(/^(\d+)(?:\s*[-~–—]\s*(\d+))?$/);
+      if (!m) return { error: '无效：' + token };
+      var start = parseInt(m[1], 10);
+      var end = m[2] === undefined ? start : parseInt(m[2], 10);
+      if (!(start >= 1 && end <= total && start <= end)) return { error: '帧号范围 1–' + total };
+      for (var n = start; n <= end; n++) picked.add(n - 1);
     }
+    if (!picked.size) return { error: '请输入帧号' };
+    return { frames: Array.from(picked).sort(function (a, b) { return a - b; }) };
+  }
+
+  function playlistLength() {
+    if (state.selectedFrames) return state.selectedFrames.length;
+    return state.transfer ? state.transfer.total : 0;
+  }
+
+  function renderProgress(position, total) {
+    var len = total || 0;
+    var pos = Math.min(Math.max(position || 0, 0), len);
+    var pct = len > 0 ? Math.round(pos / len * 1000) / 10 : 0;
+    els.progressFill.style.width = pct + '%';
+    els.progressTrack.setAttribute('aria-valuemax', String(len));
+    els.progressTrack.setAttribute('aria-valuenow', String(pos));
+    els.progressTrack.setAttribute('aria-valuetext', pos + ' / ' + len);
+  }
+
+  function updateSelectionLabel(position) {
+    if (state.selectedFrames) {
+      els.selectionLabel.textContent = '补帧 ' + Math.min(position, state.selectedFrames.length) + ' / ' + state.selectedFrames.length;
+    } else {
+      els.selectionLabel.textContent = '';
+    }
+  }
+
+  function showManifestNow() {
+    if (!state.running || !state.transfer) return;
+    state.currentIsManifest = true;
+    state.currentSeq = 0;
+    state.framesSinceManifest = 0;
+    state.currentText = state.transfer.manifestText;
+    try {
+      drawQrText(state.currentText);
+    } catch (err) {
+      stop();
+      showError('编码失败', err && err.message ? err.message : String(err));
+      return;
+    }
+    els.frameLabel.textContent = '信息帧';
+    els.roundLabel.textContent = '第 ' + state.round + ' 轮';
+    updateSelectionLabel(state.playPos);
+    renderProgress(state.playPos, playlistLength());
+  }
+
+  function applyFrameSelection() {
+    if (!state.running || !state.transfer) return;
+    var parsed = parseFrameSelection(els.frameSelectInput.value, state.transfer.total);
+    if (parsed.error) {
+      setStageHint(parsed.error, true);
+      return;
+    }
+    state.selectedFrames = parsed.frames;
+    state.dataCursor = 0;
+    state.framesSinceManifest = 0;
+    state.round = 1;
+    state.playPos = 0;
+    els.clearFramesBtn.hidden = false;
+    setStageHint('', false);
+    showManifestNow();
+    state.nextDue = performance.now() + (1000 / parseInt(els.fps.value, 10));
+  }
+
+  function clearFrameSelection() {
+    if (!state.running || !state.transfer) return;
+    state.selectedFrames = null;
+    state.dataCursor = 0;
+    state.framesSinceManifest = 0;
+    state.round = 1;
+    state.playPos = 0;
+    els.frameSelectInput.value = '';
+    els.clearFramesBtn.hidden = true;
+    setStageHint('', false);
+    showManifestNow();
+    state.nextDue = performance.now() + (1000 / parseInt(els.fps.value, 10));
   }
 
   /* ---------- transmission ---------- */
@@ -3190,10 +3294,14 @@ var qrcode = function() {
     state.dataCursor = 0;
     state.framesSinceManifest = 0;
     state.round = 1;
-    state.frameCount = 0;
-    state.tickerIndex = 0;
+    state.playPos = 0;
+    state.selectedFrames = null;
     state.currentText = '';
     state.nextDue = 0;
+    els.frameSelectInput.value = '';
+    els.clearFramesBtn.hidden = true;
+    setStageHint('', false);
+    els.selectionLabel.textContent = '';
     els.stageName.textContent = state.transfer.name;
     els.stageMeta.textContent = formatBytes(state.transfer.size) + ' · ' + state.transfer.total +
       ' 帧/轮 · 单帧 ' + chunk + ' 字节 · SHA-256 ' + state.transfer.sha256Hex.slice(0, 12) + '…';
@@ -3236,18 +3344,28 @@ var qrcode = function() {
       state.currentSeq = 0;
       state.framesSinceManifest = 0;
       els.frameLabel.textContent = '信息帧';
+      updateSelectionLabel(state.playPos);
+      renderProgress(state.playPos, playlistLength());
     } else {
+      var len = playlistLength();
+      if (len <= 0) return;
+      var seq = state.selectedFrames ? state.selectedFrames[state.dataCursor] : state.dataCursor;
+      var shownRound = state.round;
+      var position = state.dataCursor + 1;
       state.currentIsManifest = false;
-      state.currentSeq = state.dataCursor;
-      text = tr.frameText(state.dataCursor);
+      state.currentSeq = seq;
+      state.playPos = position;
+      text = tr.frameText(seq);
       state.framesSinceManifest++;
       state.dataCursor++;
-      if (state.dataCursor >= tr.total) {
+      if (state.dataCursor >= len) {
         state.dataCursor = 0;
         state.round++;
       }
-      els.frameLabel.textContent = '数据帧 ' + (state.currentSeq + 1) + ' / ' + tr.total;
-      els.roundLabel.textContent = '第 ' + state.round + ' 轮';
+      els.frameLabel.textContent = '数据帧 ' + (seq + 1) + ' / ' + tr.total;
+      els.roundLabel.textContent = '第 ' + shownRound + ' 轮';
+      updateSelectionLabel(position);
+      renderProgress(position, len);
     }
     state.currentText = text;
     try {
@@ -3255,11 +3373,7 @@ var qrcode = function() {
     } catch (err) {
       stop();
       showError('编码失败', err && err.message ? err.message : String(err));
-      return;
     }
-    state.frameCount++;
-    state.tickerIndex = state.currentIsManifest ? TICKS - 1 : state.currentSeq;
-    updateTicker();
   }
 
   function togglePause() {
@@ -3278,6 +3392,10 @@ var qrcode = function() {
   function stop() {
     state.running = false;
     state.paused = false;
+    state.selectedFrames = null;
+    state.dataCursor = 0;
+    state.round = 1;
+    state.playPos = 0;
     pauseAnimation();
     releaseWakeLock();
     if (document.fullscreenElement) {
@@ -3287,6 +3405,10 @@ var qrcode = function() {
     els.stage.hidden = true;
     els.errorBox.hidden = true;
     els.setup.hidden = false;
+    els.clearFramesBtn.hidden = true;
+    els.frameSelectInput.value = '';
+    setStageHint('', false);
+    els.selectionLabel.textContent = '';
     state.currentText = '';
     refreshFileMeta();
   }
@@ -3344,6 +3466,11 @@ var qrcode = function() {
   els.pauseBtn.addEventListener('click', togglePause);
   els.stopBtn.addEventListener('click', stop);
   els.fullBtn.addEventListener('click', toggleFullscreen);
+  els.applyFramesBtn.addEventListener('click', applyFrameSelection);
+  els.clearFramesBtn.addEventListener('click', clearFrameSelection);
+  els.frameSelectInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); applyFrameSelection(); }
+  });
   els.errorBackBtn.addEventListener('click', function () {
     clearError();
     els.setup.hidden = false;
