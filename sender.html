@@ -119,6 +119,12 @@ main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .hint { margin: 12px 0 0; color: var(--ink-2); font-size: .8rem; line-height: 1.6; white-space: pre-wrap; }
 .hint:empty { display: none; }
 .hint.is-error { color: var(--signal-deep); font-weight: 600; }
+.estimate-row {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  margin-top: 14px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper);
+}
+.estimate-row > span { font-family: var(--mono); font-size: 10px; letter-spacing: .07em; color: var(--ink-2); }
+.estimate-row strong { font-family: var(--display); font-size: 1.25rem; font-weight: 800; letter-spacing: .02em; }
 .primary {
   width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 14px;
   margin-top: 16px; padding: 15px 15px 15px 19px; border: 0; border-radius: 12px;
@@ -196,6 +202,8 @@ main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 }
 .selection-label { color: var(--signal-deep); }
 .selection-label:empty { display: none; }
+.estimate-label { color: var(--teal); }
+.estimate-label:empty { display: none; }
 
 /* ---------- responsive ---------- */
 @media (max-width: 560px) {
@@ -274,6 +282,10 @@ main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
           </label>
         </div>
 
+        <div class="estimate-row" id="estimateRow" aria-label="预计一轮传输时间" hidden>
+          <span>预计</span><strong id="estimateValue">00:00</strong>
+        </div>
+
         <p class="hint" id="hint" role="status" aria-live="polite"></p>
         <button id="startBtn" class="primary" type="button" disabled>
           <span>开始</span><span class="arrow" aria-hidden="true">→</span>
@@ -318,6 +330,7 @@ main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
           <span id="frameLabel">准备中</span>
           <span id="roundLabel">第 1 轮</span>
           <span id="selectionLabel" class="selection-label"></span>
+          <span id="estimateLabel" class="estimate-label"></span>
         </div>
       </div>
     </section>
@@ -3028,7 +3041,8 @@ var qrcode = function() {
     qrField: $('qrField'), qrCanvas: $('qrCanvas'),
     frameLabel: $('frameLabel'), roundLabel: $('roundLabel'), selectionLabel: $('selectionLabel'),
     frameSelectInput: $('frameSelectInput'), applyFramesBtn: $('applyFramesBtn'), clearFramesBtn: $('clearFramesBtn'),
-    stageHint: $('stageHint'), progressTrack: $('progressTrack'), progressFill: $('progressFill')
+    stageHint: $('stageHint'), progressTrack: $('progressTrack'), progressFill: $('progressFill'),
+    estimateRow: $('estimateRow'), estimateValue: $('estimateValue'), estimateLabel: $('estimateLabel')
   };
 
   var state = {
@@ -3072,6 +3086,51 @@ var qrcode = function() {
   function chunkSize() { return parseInt(els.chunkSize.value, 10); }
   function maxBytesForChunk() { return chunkSize() * Q.MAX_TOTAL; }
 
+  /* ---------- time estimate ----------
+   * Ideal time for one full loop with no missed frames. The sender shows one
+   * manifest at t=0 and a fresh manifest after every MANIFEST_EVERY data frames;
+   * each displayed frame occupies one 1/fps interval.
+   */
+  function estimateIntervals(totalDataFrames) {
+    if (!(totalDataFrames > 0)) return 0;
+    var q = Math.floor(totalDataFrames / MANIFEST_EVERY);
+    var r = totalDataFrames % MANIFEST_EVERY;
+    if (r === 0) return q * (MANIFEST_EVERY + 1) - 1;
+    return q * (MANIFEST_EVERY + 1) + r;
+  }
+
+  function formatDuration(seconds) {
+    var s = Math.max(0, Math.ceil(seconds));
+    var h = Math.floor(s / 3600);
+    s %= 3600;
+    var m = Math.floor(s / 60);
+    s %= 60;
+    if (h > 0) return h + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+    return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+  }
+
+  function computeEstimateText(totalDataFrames, fps) {
+    if (!(totalDataFrames > 0) || !(fps > 0)) return '';
+    return formatDuration(estimateIntervals(totalDataFrames) / fps);
+  }
+
+  function updateEstimate() {
+    if (!state.file || state.file.size > maxBytesForChunk()) {
+      els.estimateRow.hidden = true;
+      return;
+    }
+    var total = Math.max(1, Math.ceil(state.file.size / chunkSize()));
+    els.estimateValue.textContent = computeEstimateText(total, parseInt(els.fps.value, 10));
+    els.estimateRow.hidden = false;
+  }
+
+  function updateStageEstimate() {
+    if (!els.estimateLabel) return;
+    var len = state.selectedFrames ? state.selectedFrames.length : (state.transfer ? state.transfer.total : 0);
+    if (!len) { els.estimateLabel.textContent = ''; return; }
+    els.estimateLabel.textContent = '预计 ' + computeEstimateText(len, parseInt(els.fps.value, 10));
+  }
+
   /* ---------- file selection ---------- */
   function refreshFileMeta() {
     if (!state.file) {
@@ -3079,6 +3138,7 @@ var qrcode = function() {
       els.dropzone.hidden = false;
       els.startBtn.disabled = true;
       setHint('', false);
+      updateEstimate();
       return;
     }
     var chunk = chunkSize();
@@ -3096,6 +3156,7 @@ var qrcode = function() {
       setHint('', false);
       els.startBtn.disabled = state.preparing;
     }
+    updateEstimate();
   }
 
   async function selectFile(file) {
@@ -3247,6 +3308,7 @@ var qrcode = function() {
     state.playPos = 0;
     els.clearFramesBtn.hidden = false;
     setStageHint('', false);
+    updateStageEstimate();
     showManifestNow();
     state.nextDue = performance.now() + (1000 / parseInt(els.fps.value, 10));
   }
@@ -3261,6 +3323,7 @@ var qrcode = function() {
     els.frameSelectInput.value = '';
     els.clearFramesBtn.hidden = true;
     setStageHint('', false);
+    updateStageEstimate();
     showManifestNow();
     state.nextDue = performance.now() + (1000 / parseInt(els.fps.value, 10));
   }
@@ -3307,6 +3370,7 @@ var qrcode = function() {
       ' 帧/轮 · 单帧 ' + chunk + ' 字节 · SHA-256 ' + state.transfer.sha256Hex.slice(0, 12) + '…';
     els.frameLabel.textContent = '准备中';
     els.roundLabel.textContent = '第 1 轮';
+    updateStageEstimate();
     els.pauseBtn.textContent = '暂停';
     els.stageState.textContent = '发送中';
     els.app.dataset.mode = 'running';
@@ -3409,6 +3473,7 @@ var qrcode = function() {
     els.frameSelectInput.value = '';
     setStageHint('', false);
     els.selectionLabel.textContent = '';
+    els.estimateLabel.textContent = '';
     state.currentText = '';
     refreshFileMeta();
   }
@@ -3460,8 +3525,14 @@ var qrcode = function() {
     saveOptions();
     refreshFileMeta();
   });
-  els.ecc.addEventListener('change', saveOptions);
-  els.fps.addEventListener('change', saveOptions);
+  els.ecc.addEventListener('change', function () {
+    saveOptions();
+    updateEstimate();
+  });
+  els.fps.addEventListener('change', function () {
+    saveOptions();
+    updateEstimate();
+  });
   els.startBtn.addEventListener('click', start);
   els.pauseBtn.addEventListener('click', togglePause);
   els.stopBtn.addEventListener('click', stop);
